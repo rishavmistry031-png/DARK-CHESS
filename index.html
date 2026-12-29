@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DARK CHESS</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #020711;
+    color: white;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+}
+
+header {
+    text-align: center;
+    padding: 20px;
+    background: #050e20;
+    border-bottom: 2px solid #087bff;
+    box-shadow: 0 0 20px #006aff55;
+}
+
+header h1 {
+    font-size: 35px;
+    color: #00aaff;
+    letter-spacing: 3px;
+}
+
+header p {
+    color: #aaa;
+    margin-top: 5px;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+    padding: 20px;
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 25px;
+    align-items: start;
+}
+
+.board-area {
+    background: #07152b;
+    padding: 15px;
+    border: 1px solid #087bff;
+    border-radius: 15px;
+    box-shadow: 0 0 25px #006aff22;
+}
+
+.players {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px;
+    color: #00baff;
+    font-weight: bold;
+}
+
+#board {
+    width: 100%;
+    aspect-ratio: 1;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    border: 3px solid #087bff;
+    box-shadow: 0 0 20px #087bff55;
+}
+
+.square {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: clamp(25px, 6vw, 55px);
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+}
+
+.light {
+    background: #a9c8e9;
+}
+
+.dark {
+    background: #17529a;
+}
+
+.selected {
+    background: #00d5ff !important;
+}
+
+.possible::after {
+    content: "";
+    width: 22%;
+    height: 22%;
+    background: #00ff88;
+    border-radius: 50%;
+    position: absolute;
+}
+
+.white-piece {
+    color: #fff;
+    text-shadow: 1px 2px 4px #000;
+}
+
+.black-piece {
+    color: #080d18;
+    text-shadow: 1px 2px 3px #fff;
+}
+
+.panel {
+    background: #07152b;
+    padding: 20px;
+    border: 1px solid #087bff;
+    border-radius: 15px;
+}
+
+.panel h2 {
+    color: #00baff;
+    margin-bottom: 15px;
+}
+
+button {
+    width: 100%;
+    padding: 13px;
+    margin: 6px 0;
+    border: 1px solid #008cff;
+    background: #061c3b;
+    color: white;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+button:hover {
+    background: #0066cc;
+}
+
+button.active {
+    background: #0066cc;
+    border-color: #00ffff;
+}
+
+#status {
+    background: #001c35;
+    padding: 13px;
+    margin: 12px 0;
+    border-radius: 8px;
+    color: #00ffbb;
+    text-align: center;
+}
+
+#history {
+    height: 180px;
+    overflow-y: auto;
+    background: #020914;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 25px;
+    color: #ccc;
+}
+
+.footer {
+    text-align: center;
+    padding: 25px;
+    color: #078bff;
+}
+
+@media(max-width:750px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+    }
+
+    .container {
+        padding: 10px;
+    }
+
+    .panel {
+        margin-top: 5px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>♛ DARK CHESS</h1>
+    <p>THINK • MOVE • WIN</p>
+</header>
+
+<div class="container">
+
+<div class="dashboard">
+
+<div class="board-area">
+
+<div class="players">
+    <span>♚ BLACK PLAYER</span>
+    <span>♔ WHITE PLAYER</span>
+</div>
+
+<div id="board"></div>
+
+<div id="status">Welcome to DARK CHESS</div>
+
+</div>
+
+<div class="panel">
+
+<h2>🎮 GAME MODES</h2>
+
+<button onclick="setMode('pvp')" id="pvp">
+Player vs Player
+</button>
+
+<button onclick="setMode('ai')" id="ai">
+Player vs Computer
+</button>
+
+<h2>⚙️ DIFFICULTY</h2>
+
+<button onclick="setDifficulty('easy')">Easy</button>
+<button onclick="setDifficulty('medium')">Medium</button>
+<button onclick="setDifficulty('hard')">Hard</button>
+
+<h2>♟️ GAME CONTROL</h2>
+
+<button onclick="undoMove()">↶ Undo Move</button>
+
+<button onclick="restartGame()">⟳ Restart Game</button>
+
+<h2>📜 MOVE HISTORY</h2>
+
+<div id="history">No moves yet</div>
+
+</div>
+
+</div>
+</div>
+
+<div class="footer">
+    ♛ DARK CHESS — PLAY SMART, WIN BIG!
+</div>
+
+<script>
+
+const game = new Chess();
+
+const board = document.getElementById("board");
+
+let selected = null;
+let possibleMoves = [];
+let mode = "pvp";
+let difficulty = "easy";
+let thinking = false;
+
+const pieces = {
+    w: {
+        k:"♔", q:"♕", r:"♖",
+        b:"♗", n:"♘", p:"♙"
+    },
+    b: {
+        k:"♚", q:"♛", r:"♜",
+        b:"♝", n:"♞", p:"♟"
+    }
+};
+
+function renderBoard() {
+
+    board.innerHTML = "";
+
+    for(let row=0; row<8; row++) {
+        for(let col=0; col<8; col++) {
+
+            const square = document.createElement("div");
+
+            const file = "abcdefgh"[col];
+            const rank = 8-row;
+            const pos = file+rank;
+
+            square.className =
+                "square " +
+                ((row+col)%2===0 ? "light":"dark");
+
+            if(selected === pos) {
+                square.classList.add("selected");
+            }
+
+            if(possibleMoves.includes(pos)) {
+                square.classList.add("possible");
+            }
+
+            const piece = game.get(pos);
+
+            if(piece) {
+                const span = document.createElement("span");
+
+                span.textContent = pieces[piece.color][piece.type];
+
+                span.className =
+                    piece.color === "w"
+                    ? "white-piece"
+                    : "black-piece";
+
+                square.appendChild(span);
+            }
+
+            square.onclick = () => clickSquare(pos);
+
+            board.appendChild(square);
+        }
+    }
+
+    updateStatus();
+    updateHistory();
+}
+
+function clickSquare(pos) {
+
+    if(game.game_over() || thinking) return;
+
+    if(mode === "ai" && game.turn() === "b") return;
+
+    if(selected && possibleMoves.includes(pos)) {
+
+        const move = game.move({
+            from: selected,
+            to: pos,
+            promotion: "q"
+        });
+
+        selected = null;
+        possibleMoves = [];
+
+        renderBoard();
+
+        if(move && mode === "ai" && !game.game_over()) {
+            thinking = true;
+            setTimeout(computerMove, 500);
+        }
+
+        return;
+    }
+
+    const piece = game.get(pos);
+
+    if(piece && piece.color === game.turn()) {
+
+        selected = pos;
+
+        possibleMoves = game.moves({
+            square: pos,
+            verbose: true
+        }).map(m => m.to);
+
+    } else {
+
+        selected = null;
+        possibleMoves = [];
+    }
+
+    renderBoard();
+}
+
+function computerMove() {
+
+    if(game.game_over()) {
+        thinking = false;
+        return;
+    }
+
+    const moves = game.moves({verbose:true});
+
+    if(!moves.length) {
+        thinking = false;
+        return;
+    }
+
+    let chosen;
+
+    // Easy: random legal move
+    if(difficulty === "easy") {
+
+        chosen = moves[
+            Math.floor(Math.random()*moves.length)
+        ];
+
+    } else {
+
+        // Medium and Hard: prioritize captures and checks
+        const scored = moves.map(move => {
+
+            let score = 0;
+
+            if(move.captured) score += 10;
+
+            if(move.san.includes("+")) score += 5;
+
+            if(move.san.includes("#")) score += 100;
+
+            if(difficulty === "hard") {
+                score += Math.random()*2;
+            } else {
+                score += Math.random()*6;
+            }
+
+            return {move,score};
+
+        });
+
+        scored.sort((a,b)=>b.score-a.score);
+
+        chosen = scored[0].move;
+    }
+
+    game.move({
+        from: chosen.from,
+        to: chosen.to,
+        promotion: "q"
+    });
+
+    thinking = false;
+    renderBoard();
+}
+
+function setMode(value) {
+
+    mode = value;
+
+    document.getElementById("pvp")
+        .classList.toggle("active",value==="pvp");
+
+    document.getElementById("ai")
+        .classList.toggle("active",value==="ai");
+
+    restartGame();
+}
+
+function setDifficulty(value) {
+
+    difficulty = value;
+
+    updateStatus();
+}
+
+function undoMove() {
+
+    if(thinking) return;
+
+    if(mode === "ai") {
+
+        game.undo();
+        game.undo();
+
+    } else {
+
+        game.undo();
+
+    }
+
+    selected = null;
+    possibleMoves = [];
+
+    renderBoard();
+}
+
+function restartGame() {
+
+    game.reset();
+
+    selected = null;
+    possibleMoves = [];
+    thinking = false;
+
+    renderBoard();
+}
+
+function updateStatus() {
+
+    const status = document.getElementById("status");
+
+    if(game.in_checkmate()) {
+
+        status.textContent =
+            "♛ CHECKMATE! GAME OVER";
+
+    } else if(game.in_draw()) {
+
+        status.textContent =
+            "DRAW! GAME OVER";
+
+    } else if(game.in_check()) {
+
+        status.textContent =
+            "⚠ CHECK! " +
+            (game.turn()==="w"?"WHITE":"BLACK") +
+            " KING";
+
+    } else {
+
+        status.textContent =
+            "TURN: " +
+            (game.turn()==="w"?"WHITE":"BLACK") +
+            (thinking?" — COMPUTER THINKING...":"");
+    }
+}
+
+function updateHistory() {
+
+    const history = game.history();
+
+    const box = document.getElementById("history");
+
+    if(history.length===0) {
+        box.textContent = "No moves yet";
+        return;
+    }
+
+    let output = "";
+
+    for(let i=0;i<history.length;i+=2) {
+
+        output +=
+            (Math.floor(i/2)+1) +
+            ". " +
+            history[i] +
+            "   " +
+            (history[i+1]||"") +
+            "<br>";
+    }
+
+    box.innerHTML = output;
+}
+
+setMode("pvp");
+
+</script>
+
+</body>
+</html>
